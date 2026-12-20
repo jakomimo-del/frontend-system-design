@@ -8,19 +8,19 @@
 /* Layout: phone = one column + bottom bar; iPad (≥760px) = left rail + multi-column panels.
    Palette: deliberately single dark look — black ground, matte-black panels, soft white as the only accent. */
 :root {
-  --bg: #0a0a0b;
-  --panel: #141415;
-  --panel-2: #161617;
-  --raise: #1e1e20;
-  --ink: #ededee;
-  --muted: #8b8b90;
-  --dim: #5c5c61;
-  --line: #222224;
-  --edge: #2e2e31;
-  --blue: #e9e9ea;            /* accent: soft white */
-  --blue-hi: #f4f4f5;
-  --blue-soft: rgba(255, 255, 255, .07);
-  --blue-ink: #0a0a0b;
+  --bg: #08090a;
+  --panel: #121315;
+  --panel-2: #15171a;
+  --raise: #1e2024;
+  --ink: #e4e7eb;
+  --muted: #8c929b;
+  --dim: #5b6068;
+  --line: #22252a;
+  --edge: #30343a;
+  --blue: #c3c8cf;            /* accent: silver */
+  --blue-hi: #e4e7eb;
+  --blue-soft: rgba(195, 200, 207, .10);
+  --blue-ink: #08090a;
   --good: #7fcf9f;
   --warn: #e3b366;
   --bad: #e5776b;
@@ -73,7 +73,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 /* navigation: bottom bar on phone, left rail on iPad */
 .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(12, 12, 13, .92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-.nav-in { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--nav-h); }
+.nav-in { max-width: 680px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); height: var(--nav-h); }
 .nav button { border: 0; background: none; display: grid; justify-items: center; align-content: center; gap: 4px; font-family: var(--f-mono); font-size: 10px; font-weight: 500; color: var(--dim); letter-spacing: .01em; position: relative; }
 .nav svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .nav button[aria-selected="true"] { color: var(--blue-hi); }
@@ -280,6 +280,7 @@ td.num, th.num { text-align: right; }
 
   <section id="sec-schlaf" hidden></section>
   <section id="sec-stack" hidden></section>
+  <section id="sec-zuhause" hidden></section>
 </div>
 
 <nav class="nav" role="tablist" aria-label="Bereich"><div class="nav-in">
@@ -289,6 +290,7 @@ td.num, th.num { text-align: right; }
   <button role="tab" data-sec="essen" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M16.5 21V3c-2.2 1.2-3.5 3.6-3.5 7v3h3.5"/></svg>Essen</button>
   <button role="tab" data-sec="schlaf" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Schlaf</button>
   <button role="tab" data-sec="stack" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="M9.6 8.6l4.8 6.8"/></svg>Stack</button>
+  <button role="tab" data-sec="zuhause" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg>Zuhause</button>
 </div></nav>
 
 <script>
@@ -406,8 +408,8 @@ const strip = o => { const { updatedAt, ...x } = o || {}; return x; };
 // =====================================================================
 // State
 // =====================================================================
-const SECS = ["heute", "training", "essen", "schlaf", "stack"];
-const TITLES = { heute: "Heute", training: "Training", essen: "Ernährung", schlaf: "Schlaf", stack: "Stack" };
+const SECS = ["heute", "training", "essen", "schlaf", "stack", "zuhause"];
+const TITLES = { heute: "Heute", training: "Training", essen: "Ernährung", schlaf: "Schlaf", stack: "Stack", zuhause: "Zuhause" };
 const state = {
   sec: "heute", view: "log", nview: "day",
   date: today(), day: null,
@@ -416,6 +418,7 @@ const state = {
   progEx: "smithPress", metric: "load", confirmDel: null,
   ndate: today(), nrange: 14, sdate: today(), srange: 14, hdate: today(),
   db: null, sample: null, busyMeal: false, editItem: null, stackRange: 14,
+  home: null, editHome: null,
 };
 state.day = dayOfDate(state.date).key;
 {
@@ -423,7 +426,7 @@ state.day = dayOfDate(state.date).key;
   const p = store.get("gym.progEx"); if (p && EX[p]) state.progEx = p;
   const s = store.get("gym.sec2"); if (SECS.includes(s)) state.sec = s;
   const n = store.get("gym.nview"); if (["day", "stats", "goal"].includes(n)) state.nview = n;
-  const h = location.hash.slice(1); if (SECS.includes(h)) state.sec = h;
+  applyHash(location.hash.slice(1));
 }
 
 // =====================================================================
@@ -925,6 +928,23 @@ function favChips(date) {
   return `<div class="chips">` + favs.map(f => `<button class="chip${count(f.id) ? " on" : ""}" data-fav="${f.id}">${count(f.id) ? count(f.id) + "× " : "+ "}${esc(f.name)}<small>${fmtInt(favKcal(f))} kcal · ${fmtInt(favP(f))} g P</small></button>`).join("") + `</div>`;
 }
 
+// Links from the Home Screen widget: #fav-<id> asks to log a favorite, #meal-<slot> opens a new meal, #<section> opens a section
+function applyHash(h) {
+  const slots = { fruehstueck: "Frühstück", mittag: "Mittag", vortraining: "Vor Training", nachtraining: "Nach Training", abend: "Abend", snack: "Snack" };
+  const toFood = () => { state.sec = "essen"; state.nview = "day"; state.ndate = today(); };
+  if (h.startsWith("fav-") && h.length > 4) { toFood(); state.pendingFav = h.slice(4); return true; }
+  if (h.startsWith("meal-") && slots[h.slice(5)]) { toFood(); state.slot = slots[h.slice(5)]; state.focusMeal = true; return true; }
+  if (SECS.includes(h)) { state.sec = h; return true; }
+  return false;
+}
+function pendingFavCard() {
+  if (!state.pendingFav) return "";
+  if (!state.favs) return `<div class="card"><span class="meta">Favorit wird geladen …</span></div>`;
+  const f = state.favs.items.find(x => x.id === state.pendingFav);
+  if (!f) { state.pendingFav = null; return ""; }
+  return `<div class="card"><div class="row"><div><span class="eyebrow">Vom Widget</span><h3>${esc(f.name)} eintragen?</h3><span class="meta">${fmtInt(favKcal(f))} kcal · ${fmtInt(favP(f))} g Eiweiß · heute, ${esc(f.slot || defaultSlot())}</span></div>
+    <div style="display:flex;gap:8px"><button class="btn" data-pfav-no>Abbrechen</button><button class="btn primary" data-pfav-yes>Eintragen</button></div></div></div>`;
+}
 function renderNDay() {
   const date = state.ndate;
   const d = state.nutrition[date] || { date, meals: [] };
@@ -932,6 +952,7 @@ function renderNDay() {
   let html = `<div class="row"><div class="datenav"><button class="btn" data-nd="-1" aria-label="Vorheriger Tag">‹</button>
       <input type="date" id="ndate" value="${date}" max="${today()}" aria-label="Datum"><button class="btn" data-nd="1" aria-label="Nächster Tag" ${date >= today() ? "disabled" : ""}>›</button></div>
       <span class="meta">${wdName(date)}, ${fmtDate(date)}${state.sessions.some(s => s.date === date) ? " · Trainingstag" : ""}</span></div>`;
+  html += pendingFavCard();
   if (!tg) html += `<div class="hint">Trag unter <button class="btn sm" data-goto="goal">Ziel &amp; Profil</button> Größe, Alter, Gewicht und dein Ziel ein. Dann rechnet die App deinen Tagesbedarf aus und bewertet jeden Tag.</div>`;
   html += `<div class="split"><div class="col"><div class="card o1"><div class="row"><div><span class="eyebrow">Kalorien</span><div class="big">${fmtInt(t.kcal)}<small> ${tg ? `/ ${fmtInt(tg.kcal)} kcal` : "kcal"}</small></div></div>
       ${rating ? `<span class="pill ${rating.cls}">${esc(rating.text)}</span>` : tg ? `<span class="pill">${esc(tg.goal.label)}</span>` : ""}</div>
@@ -966,6 +987,7 @@ function renderNDay() {
       <div class="review${state.busyReview ? " thinking" : ""}" id="reviewText">${state.busyReview ? esc(state.reviewStream || "Claude denkt nach …") : d.review ? esc(d.review) : `<span class="meta">Lass Claude den Tag einordnen: passt das zu deinem Ziel (${esc(tg.goal.label)}), und was kannst du morgen besser machen?</span>`}</div></div>`;
   }
   $("#nview-day").innerHTML = html + `</div></div>`;
+  if (state.focusMeal) { state.focusMeal = false; const ta = $("#mealText"); if (ta) ta.focus(); }
 }
 async function calcMeal() {
   const text = ($("#mealText").value || "").trim();
@@ -1037,7 +1059,9 @@ function saveFavFromMeal(m) {
 }
 $("#nview-day").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return;
-  if (b.dataset.nd) { flushAll(); state.ndate = addDays(state.ndate, +b.dataset.nd); state.confirmDel = null; renderNDay(); }
+  if (b.hasAttribute("data-pfav-yes")) { const f = state.favs.items.find(x => x.id === state.pendingFav); state.pendingFav = null; if (f) addFav(today(), f); renderNDay(); }
+  else if (b.hasAttribute("data-pfav-no")) { state.pendingFav = null; renderNDay(); }
+  else if (b.dataset.nd) { flushAll(); state.ndate = addDays(state.ndate, +b.dataset.nd); state.confirmDel = null; renderNDay(); }
   else if (b.dataset.goto) showNView(b.dataset.goto);
   else if (b.dataset.fav) { const f = state.favs.items.find(x => x.id === b.dataset.fav); addFav(state.ndate, f); renderNDay(); }
   else if (b.dataset.slot) { state.slot = b.dataset.slot; state.mealDraft = $("#mealText").value; renderNDay(); }
@@ -1256,6 +1280,111 @@ $("#sec-schlaf").addEventListener("change", ev => {
 });
 
 // =====================================================================
+// ZUHAUSE (Pflanzen gießen, Zimmer putzen)
+// task: {id, name, kind: plant|room, place?, winter: Tage, summer: Tage, note?, history: [ISO-Daten, neueste zuerst]}
+// =====================================================================
+const HOME_KINDS = { plant: "Pflanzen", room: "Zimmer" };
+const HOME_VERB = { plant: "gegossen", room: "erledigt" };
+const isWinter = iso => { const m = +iso.slice(5, 7); return m >= 10 || m <= 3; };   // Okt–März: Pflanzen brauchen weniger Wasser
+const homeTasks = () => ((state.home && state.home.tasks) || []);
+const doneOn = (t, date) => (t.history || []).includes(date);
+const everyDays = (t, date) => Math.max(1, Math.round(num(isWinter(date) ? t.winter : t.summer)) || 7);
+const dayWord = n => `${n} ${n === 1 ? "Tag" : "Tagen"}`;
+function homeStatus(t, date) {
+  const last = (t.history || []).filter(d => d <= date).sort().pop() || null;
+  if (!last) return { left: 0, last: null, next: date };
+  const next = addDays(last, everyDays(t, date));
+  return { left: daysBetween(date, next), last, next };
+}
+function statusPill(t, date) {
+  const s = homeStatus(t, date);
+  if (doneOn(t, date)) return `<span class="pill ok">✓ ${HOME_VERB[t.kind]}</span>`;
+  if (!s.last) return `<span class="pill mid">fällig</span>`;
+  if (s.left < 0) return `<span class="pill down">${-s.left} ${s.left === -1 ? "Tag" : "Tage"} überfällig</span>`;
+  if (s.left === 0) return `<span class="pill mid">heute fällig</span>`;
+  return `<span class="pill">in ${dayWord(s.left)}</span>`;
+}
+function saveHome() { saveDoc("home", "config", () => ({ tasks: homeTasks() })); }
+function toggleHome(id, date) {
+  const t = homeTasks().find(x => x.id === id); if (!t) return;
+  const h = new Set(t.history || []);
+  if (h.has(date)) h.delete(date); else h.add(date);
+  t.history = [...h].sort().reverse().slice(0, 60);
+  saveHome();
+}
+function homeRow(t, date) {
+  const done = doneOn(t, date), s = homeStatus(t, date);
+  const sub = [t.kind === "plant" ? "gießen" : "", t.place, s.last && !done ? `zuletzt ${fmtDate(s.last)}` : ""].filter(Boolean).join(" · ");
+  return `<div class="task${done ? " done" : ""}"><button class="check" data-home="${t.id}" aria-pressed="${done}" aria-label="${esc(t.name)} ${done ? "rückgängig" : HOME_VERB[t.kind]}">${CHECK}</button>
+    <div><div class="name">${esc(t.name)}</div><span class="meta">${esc(sub)}</span></div>${statusPill(t, date)}</div>`;
+}
+// Card on "Heute": everything due (or ticked) that day, plus a hint at what comes next
+function homeCard(date) {
+  const ts = homeTasks();
+  if (!ts.length) return "";
+  const due = ts.filter(t => doneOn(t, date) || homeStatus(t, date).left <= 0);
+  const next = ts.filter(t => !due.includes(t)).sort((a, b) => homeStatus(a, date).left - homeStatus(b, date).left)[0];
+  return `<div class="card o2"><div class="row"><h3>Zuhause</h3><button class="link blue" data-go="zuhause">Alle</button></div>
+    ${due.length ? `<div class="taskgroup">${due.map(t => homeRow(t, date)).join("")}</div>` : `<p class="meta">Heute ist nichts fällig.</p>`}
+    ${next ? `<span class="meta">Als Nächstes: ${esc(next.name)} in ${dayWord(homeStatus(next, date).left)}</span>` : ""}</div>`;
+}
+function homeItem(t, date) {
+  const s = homeStatus(t, date), done = doneOn(t, date), editing = state.editHome === t.id;
+  const w = Math.round(num(t.winter)), su = Math.round(num(t.summer));
+  const rhythm = w === su ? `alle ${w} Tage` : `Winter alle ${w} Tage · Sommer alle ${su} Tage`;
+  const hist = (t.history || []).slice(0, 6);
+  const when = !s.last ? "Noch nie abgehakt" : done ? `Nächstes Mal ${wdName(s.next)}, ${fmtDate(s.next)}` : `Zuletzt ${fmtDate(s.last)} · fällig ${wdName(s.next)}, ${fmtDate(s.next)}`;
+  let html = `<div class="card${done ? " done" : ""}"><div class="card-head"><div><h3>${esc(t.name)}</h3>
+      <span class="meta">${esc([t.place, rhythm].filter(Boolean).join(" · "))}</span></div>
+      <button class="check" data-home="${t.id}" aria-pressed="${done}" aria-label="${esc(t.name)} ${done ? "rückgängig" : HOME_VERB[t.kind]}">${CHECK}</button></div>
+    <div class="row">${statusPill(t, date)}<span class="meta">${when}</span></div>
+    ${t.note ? `<span class="meta">${esc(t.note)}</span>` : ""}
+    <div class="row"><span class="meta">${hist.length ? `Verlauf: ${hist.map(fmtDate).join(", ")}` : ""}</span><button class="btn sm" data-hedit="${t.id}">${editing ? "Fertig" : "Ändern"}</button></div>`;
+  if (editing) {
+    const f = (k, label, type, wpx, val) => `<div class="field"><label class="lbl" for="he-${k}">${label}</label><input class="plain" id="he-${k}" data-he="${k}" type="${type}" ${type === "number" ? 'inputmode="numeric"' : ""} style="width:${wpx}px" value="${esc(val ?? "")}"></div>`;
+    html += `<div class="edit"><div class="fields">${f("name", "Name", "text", 200, t.name)}${f("place", "Standort", "text", 200, t.place)}</div>
+      <div class="fields">${t.kind === "plant" ? f("winter", "Winter: alle … Tage", "number", 110, t.winter) + f("summer", "Sommer: alle … Tage", "number", 110, t.summer) : f("every", "Alle … Tage", "number", 110, t.winter)}</div>
+      ${f("note", "Notiz", "text", 280, t.note)}
+      <div class="row"><span class="meta">Abhaken markiert immer heute.</span>${state.confirmDel === "h:" + t.id ? `<div class="confirm">Wirklich löschen? <button class="btn danger sm" data-hdel="${t.id}">Löschen</button><button class="btn sm" data-cancel>Nein</button></div>` : `<button class="link" data-hask="${t.id}">Löschen</button>`}</div></div>`;
+  }
+  return html + `</div>`;
+}
+function renderHome() {
+  const date = today(), ts = homeTasks();
+  let html = `<div class="row"><div class="seg"><button data-hadd="plant">+ Pflanze</button><button data-hadd="room">+ Aufgabe</button></div></div>
+    <div class="hint"><b>${isWinter(date) ? "Winterrhythmus (Okt–März)" : "Sommerrhythmus (Apr–Sep)"}.</b> ${isWinter(date) ? "Pflanzen wachsen langsamer und brauchen weniger Wasser." : "Pflanzen wachsen und brauchen mehr Wasser."} Vor dem Gießen kurz den Finger 2–3 cm in die Erde stecken: Ist sie noch feucht, ein paar Tage warten.</div>`;
+  if (!ts.length) html += `<div class="rest-card"><h3>Noch nichts angelegt</h3><p>Lege Pflanzen und Aufgaben an. Was fällig ist, erscheint dann unter „Heute“.</p></div>`;
+  else html += `<div class="split">` + Object.entries(HOME_KINDS).map(([k, label]) => `<div class="col"><h2>${label}</h2>${ts.filter(t => t.kind === k).map(t => homeItem(t, date)).join("") || `<p class="meta">Noch nichts angelegt.</p>`}</div>`).join("") + `</div>`;
+  $("#sec-zuhause").innerHTML = html;
+}
+$("#sec-zuhause").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.home) { toggleHome(b.dataset.home, today()); renderHome(); }
+  else if (b.dataset.hadd) {
+    if (!state.home) state.home = { tasks: [] };
+    const plant = b.dataset.hadd === "plant";
+    const t = { id: uid(), name: plant ? "Neue Pflanze" : "Neue Aufgabe", kind: b.dataset.hadd, place: "", winter: plant ? 10 : 7, summer: 7, note: "", history: [] };
+    state.home.tasks.push(t); state.editHome = t.id; saveHome(); renderHome();
+  }
+  else if (b.dataset.hedit) { flushAll(); state.editHome = state.editHome === b.dataset.hedit ? null : b.dataset.hedit; state.confirmDel = null; renderHome(); }
+  else if (b.dataset.hask) { state.confirmDel = "h:" + b.dataset.hask; renderHome(); }
+  else if (b.hasAttribute("data-cancel")) { state.confirmDel = null; renderHome(); }
+  else if (b.dataset.hdel) { state.home.tasks = homeTasks().filter(t => t.id !== b.dataset.hdel); state.confirmDel = null; state.editHome = null; saveHome(); renderHome(); }
+});
+$("#sec-zuhause").addEventListener("input", ev => {
+  const t = ev.target; if (!t.dataset.he) return;
+  const it = homeTasks().find(x => x.id === state.editHome); if (!it) return;
+  const k = t.dataset.he;
+  if (t.type === "number") {
+    if (t.value === "") return;
+    const v = Math.max(1, Math.round(num(t.value)) || 1);
+    if (k === "every") { it.winter = v; it.summer = v; } else it[k] = v;
+  } else it[k] = t.value;
+  saveHome();
+});
+renderOnLeave($("#sec-zuhause"), "input[data-he]", () => renderHome());
+
+// =====================================================================
 // HEUTE
 // =====================================================================
 function goalTile(label, val, target, unit, fmt = fmtInt, sub) {
@@ -1345,7 +1474,7 @@ function renderHeute() {
     <div class="row"><h3>Schlaf letzte Nacht</h3><button class="link blue" data-go="schlaf">${sl ? "Details" : "Eintragen"}</button></div>
     <span class="meta">${sl && sl.mins ? `${durText(sl.mins)} (${esc(sl.bed)}–${esc(sl.wake)}) · Qualität ${sl.quality || "–"}/5${hitTarget(sl) === true ? " · Ziel getroffen" : hitTarget(sl) === false ? " · Ziel verfehlt" : ""}` : "Noch nicht eingetragen."}</span></div>`;
 
-  html += `<div class="split three"><div class="col">${cStack}</div><div class="col">${cPlan}${cFood}${cWater}</div><div class="col">${cCaf}${cMove}${cFeel}</div></div>`;
+  html += `<div class="split three"><div class="col">${cStack}${homeCard(date)}</div><div class="col">${cPlan}${cFood}${cWater}</div><div class="col">${cCaf}${cMove}${cFeel}</div></div>`;
   html += `<h2>Trends · 14 Tage</h2><div class="trends"><div class="chartbox" id="tr-steps"></div><div class="chartbox" id="tr-water"></div><div class="chartbox" id="tr-weight"></div><div class="chartbox" id="tr-energy"></div></div>`;
   $("#sec-heute").innerHTML = html;
 
@@ -1361,6 +1490,7 @@ $("#sec-heute").addEventListener("click", ev => {
   if (b.dataset.hd) { flushAll(); state.hdate = addDays(date, +b.dataset.hd); renderHeute(); }
   else if (b.dataset.go) showSec(b.dataset.go);
   else if (b.dataset.take) { toggleTaken(date, b.dataset.take); renderHeute(); }
+  else if (b.dataset.home) { toggleHome(b.dataset.home, date); renderHeute(); }
   else if (b.dataset.fav) { const f = state.favs.items.find(x => x.id === b.dataset.fav); addFav(date, f); renderHeute(); }
   else if (b.dataset.water) { const d = dlog(date); d.water = Math.max(0, num(d.water) + +b.dataset.water); saveDay(date); renderHeute(); }
   else if (b.dataset.walk) { const d = dlog(date); d.walkMin = Math.max(0, num(d.walkMin) + +b.dataset.walk); saveDay(date); renderHeute(); }
@@ -1501,7 +1631,7 @@ function showSec(s, scroll = true) {
   document.querySelectorAll(".nav [data-sec]").forEach(b => b.setAttribute("aria-selected", b.dataset.sec === s));
   $("#page-title").textContent = TITLES[s];
   $("#today-label").textContent = longDate(today());
-  if (s === "heute") renderHeute(); else if (s === "training") showView(state.view); else if (s === "essen") showNView(state.nview); else if (s === "schlaf") renderSleep(); else renderStack();
+  if (s === "heute") renderHeute(); else if (s === "training") showView(state.view); else if (s === "essen") showNView(state.nview); else if (s === "schlaf") renderSleep(); else if (s === "zuhause") renderHome(); else renderStack();
   if (changed && scroll) scrollTo(0, 0);
 }
 function renderCurrent() {
@@ -1510,10 +1640,10 @@ function renderCurrent() {
   if (typing) return;   // don't pull the field away mid-entry; the next render picks it up
   showSec(state.sec, false);
 }
-document.querySelector(".nav").addEventListener("click", ev => { const b = ev.target.closest("[data-sec]"); if (b) { flushAll(); state.confirmDel = null; state.editItem = null; showSec(b.dataset.sec); } });
+document.querySelector(".nav").addEventListener("click", ev => { const b = ev.target.closest("[data-sec]"); if (b) { flushAll(); state.confirmDel = null; state.editItem = null; state.editHome = null; showSec(b.dataset.sec); } });
 document.querySelector("#sec-training > .seg").addEventListener("click", ev => { const b = ev.target.closest("[data-view]"); if (b) { flushAll(); showView(b.dataset.view); } });
 document.querySelector("#sec-essen > .seg").addEventListener("click", ev => { const b = ev.target.closest("[data-nview]"); if (b) { flushAll(); showNView(b.dataset.nview); } });
-addEventListener("hashchange", () => { const h = location.hash.slice(1); if (SECS.includes(h)) showSec(h); });
+addEventListener("hashchange", () => { if (applyHash(location.hash.slice(1))) { flushAll(); showSec(state.sec); } });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => renderCurrent(), 150); });
 // Roll over to the new day when the app is reopened after midnight
 document.addEventListener("visibilitychange", () => {
@@ -1569,5 +1699,7 @@ showSec(state.sec, false);
   single("profile/me", "profile", "profile", "me");
   single("stack/config", "stack", "stack", "config");
   single("favorites/list", "favs", "favorites", "list");
+  single("home/config", "home", "home", "config");
 })();
 </script>
+
